@@ -294,10 +294,10 @@ function picHTML(w){const p=String(w.pic||'');if(p.startsWith('svg:')&&ICONS[p.s
 
 /* two original buddies */
 function buddy(kind,wear=[],happy=true){
-  const top=kind==='dog'?34:50,ey=kind==='dog'?78:98,neck=kind==='dog'?132:150;
+  const top=kind==='dog'?34:50,ey=kind==='dog'?78:100,neck=kind==='dog'?132:150,gr=kind==='dog'?15:21;
   const acc={
    hat:`<path d="M100 ${top-44} L80 ${top+4} Q100 ${top+12} 120 ${top+4} Z" fill="#e63946" stroke="#141a3c" stroke-width="3"/><circle cx="100" cy="${top-46}" r="7" fill="#ffd23f" stroke="#141a3c" stroke-width="2"/><circle cx="96" cy="${top-20}" r="3" fill="#fff"/><circle cx="106" cy="${top-6}" r="3" fill="#fff"/>`,
-   glasses:`<g fill="#ffffff55" stroke="#141a3c" stroke-width="4"><circle cx="78" cy="${ey}" r="15"/><circle cx="122" cy="${ey}" r="15"/></g><path d="M93 ${ey} h14" stroke="#141a3c" stroke-width="4"/>`,
+   glasses:`<g fill="#ffffff55" stroke="#141a3c" stroke-width="4"><circle cx="78" cy="${ey}" r="${gr}"/><circle cx="122" cy="${ey}" r="${gr}"/></g><path d="M${78+gr} ${ey} H${122-gr}" stroke="#141a3c" stroke-width="4"/>`,
    bow:`<path d="M100 ${neck} L80 ${neck-10} L80 ${neck+10} Z M100 ${neck} L120 ${neck-10} L120 ${neck+10} Z" fill="#ffd23f" stroke="#141a3c" stroke-width="3"/><circle cx="100" cy="${neck}" r="5" fill="#e63946" stroke="#141a3c" stroke-width="2"/>`,
    crown:`<path d="M74 ${top+2} L74 ${top-24} L87 ${top-10} L100 ${top-30} L113 ${top-10} L126 ${top-24} L126 ${top+2} Z" fill="#ffd23f" stroke="#141a3c" stroke-width="3"/><circle cx="100" cy="${top-6}" r="4" fill="#e63946"/>`
   };
@@ -317,15 +317,15 @@ function buddy(kind,wear=[],happy=true){
 <ellipse cx="66" cy="100" rx="8" ry="5" fill="#ffb3c1"/><ellipse cx="134" cy="100" rx="8" ry="5" fill="#ffb3c1"/>
 <ellipse cx="100" cy="98" rx="10" ry="7" fill="#141a3c"/>${mouthDog}${extra}</svg>`;
   return `<svg viewBox="0 0 200 200" role="img" aria-label="space buddy"><ellipse cx="100" cy="190" rx="58" ry="7" fill="#000" opacity=".12"/>
-<path d="M80 56 Q72 30 56 22" stroke="#2b59c3" stroke-width="5" fill="none" stroke-linecap="round"/><circle cx="56" cy="22" r="9" fill="#ffd23f" stroke="#141a3c" stroke-width="3"/>
-<path d="M120 56 Q128 30 144 22" stroke="#2b59c3" stroke-width="5" fill="none" stroke-linecap="round"/><circle cx="144" cy="22" r="9" fill="#ffd23f" stroke="#141a3c" stroke-width="3"/>
+<path d="M66 82 Q10 58 14 18 Q60 22 86 64 Z" fill="#4aa3ff" stroke="#141a3c" stroke-width="4" stroke-linejoin="round"/><path d="M64 72 Q26 54 28 32 Q58 38 76 64 Z" fill="#ff8fab"/>
+<path d="M134 82 Q190 58 186 18 Q140 22 114 64 Z" fill="#4aa3ff" stroke="#141a3c" stroke-width="4" stroke-linejoin="round"/><path d="M136 72 Q174 54 172 32 Q142 38 124 64 Z" fill="#ff8fab"/>
 <path d="M44 136 Q22 124 24 100" stroke="#141a3c" stroke-width="16" stroke-linecap="round" fill="none"/><path d="M44 136 Q22 124 24 100" stroke="#4aa3ff" stroke-width="10" stroke-linecap="round" fill="none"/>
 <path d="M156 140 Q172 150 168 166" stroke="#141a3c" stroke-width="16" stroke-linecap="round" fill="none"/><path d="M156 140 Q172 150 168 166" stroke="#4aa3ff" stroke-width="10" stroke-linecap="round" fill="none"/>
 <path d="M40 122 Q40 52 100 50 Q160 52 160 122 Q160 184 100 184 Q40 184 40 122Z" fill="#4aa3ff" stroke="#141a3c" stroke-width="4"/>
 <path d="M58 80 Q70 60 94 56" stroke="#bfe3ff" stroke-width="6" fill="none" stroke-linecap="round"/>
 <ellipse cx="100" cy="152" rx="34" ry="24" fill="#bfe3ff"/>
-<ellipse cx="78" cy="98" rx="14" ry="17" fill="#141a3c"/><circle cx="82" cy="92" r="5" fill="#fff"/><circle cx="74" cy="104" r="2.5" fill="#fff"/>
-<ellipse cx="122" cy="98" rx="14" ry="17" fill="#141a3c"/><circle cx="126" cy="92" r="5" fill="#fff"/><circle cx="118" cy="104" r="2.5" fill="#fff"/>
+<ellipse cx="78" cy="100" rx="18" ry="21" fill="#141a3c"/><circle cx="84" cy="92" r="6" fill="#fff"/><circle cx="73" cy="108" r="3" fill="#fff"/>
+<ellipse cx="122" cy="100" rx="18" ry="21" fill="#141a3c"/><circle cx="128" cy="92" r="6" fill="#fff"/><circle cx="117" cy="108" r="3" fill="#fff"/>
 <ellipse cx="60" cy="120" rx="8" ry="5" fill="#ff8fab"/><ellipse cx="140" cy="120" rx="8" ry="5" fill="#ff8fab"/>
 ${mouthAl}<ellipse cx="78" cy="186" rx="16" ry="7" fill="#2b59c3" stroke="#141a3c" stroke-width="3"/><ellipse cx="122" cy="186" rx="16" ry="7" fill="#2b59c3" stroke="#141a3c" stroke-width="3"/>${extra}</svg>`;
 }
