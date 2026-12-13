@@ -3,8 +3,11 @@
    Sentence: wrap the target word in *asterisks*. Clue: a short English riddle. */
 window.DEFAULT_WORDS = {
   lists: {
-    unit1: { name: "Unit 1 – עמוד 76", test: "", created: 1 },
+    unit1: { name: "בוחן 1 – מילים", test: "", created: 1 },
     extra1: { name: "מזג אוויר ומשחק", test: "", created: 2 }
+  },
+  quizzes: {
+    q1: { name: "בוחן 1", date: "", lists: ["unit1"], skip: [], cum: true, created: 1 }
   },
   words: [
     ["unit1","address","כתובת","📬","This is my *address*.","where you live"],
