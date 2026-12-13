@@ -144,6 +144,7 @@ td.pk{width:70px}
   </div>
   <nav id="nav">
     <button data-v="home">היום</button>
+    <button data-v="exam">📝 הכנה למבחן</button>
     <button data-v="mine">המילים שלי</button>
     <button data-v="abc">אותיות</button>
     <button data-v="stories">סיפורים</button>
@@ -333,6 +334,7 @@ V.home=()=>{
     <div class="meter">${c.map((n,i)=>`<span style="width:${n/ws.length*100}%;background:${STC[i]}"></span>`).join('')}</div>
     <div class="legend">${c.map((n,i)=>`<span><i class="dot" style="background:${STC[i]}"></i>${STN[i]}: ${n}</span>`).join('')}</div>
     ${dleft!=null&&dleft>=0?`<p style="margin:14px 0 0"><span class="count">${dleft===0?'היום!':dleft}</span> ${dleft===0?'יש מבחן':dleft===1?'יום עד המבחן':'ימים עד המבחן'}</p>`:''}
+    ${examOn()?`<div class="panel" style="background:var(--sun);color:#141a3c;margin:14px 0 0"><b>📝 ${esc(exam().name||'מבחן')}</b> · ${examLeft()===0?'היום!':examLeft()===1?'מחר':'עוד '+examLeft()+' ימים'} · ${examW().length} מילים <button class="go" data-goto="exam" style="margin-inline-start:8px">להכנה למבחן</button></div>`:''}
     <p class="note">היום תרגלת ${min} דקות</p>
     <div class="row" style="justify-content:flex-start">
      <button class="main big" id="start">בואי נתחיל! <span class="en">Let's start</span></button>
@@ -465,6 +467,55 @@ function renderImp(){
   $('#impok').onclick=()=>{const l=ensureList();let t=Date.now();imp.filter(x=>x.on&&x.en.trim()&&!exists(x.en,l)).forEach(x=>put('words','w'+uid(),{en:x.en.trim(),he:x.he.trim(),pic:x.pic.trim(),sent:x.sent.trim(),clue:x.clue.trim(),list:l,added:t++}));imp=[];const t2=$('#paste');if(t2)t2.value='';render()};
 }
 
+/* ================= test prep: chosen topics and words, open until the test date ================= */
+const exam=()=>meta().exam||null;
+const examLeft=()=>{const e=exam();return e&&e.date?daysUntil(e.date):null};
+const examOn=()=>{const d=examLeft();return d!=null&&d>=0&&examW().length>0};
+const examW=()=>{const e=exam();if(!e)return[];const ids=new Set(e.words||[]);return allW().filter(w=>ids.has(w.id)).sort((a,b)=>(a.added||0)-(b.added||0))};
+let exDraft=null;
+const newDraft=()=>{const e=exam(),on=e&&examLeft()!=null&&examLeft()>=0;return on?{name:e.name||'',date:e.date,lists:new Set(e.lists||[]),words:new Set(e.words||[])}:{name:'',date:'',lists:new Set(),words:new Set()}};
+V.exam=()=>{
+  const e=exam(),on=examOn();
+  if(on&&!exDraft){
+    const ws=examW(),c=[0,0,0];ws.forEach(w=>c[stateOf(w.id)]++);const d=examLeft();
+    app.innerHTML=`<h2>📝 ${esc(e.name||'הכנה למבחן')}</h2>
+    <div class="panel"><p style="margin-top:0"><span class="count">${d===0?'היום!':d}</span> ${d===0?'יש מבחן':d===1?'יום עד המבחן':'ימים עד המבחן'} · ${ws.length} מילים</p>
+     <div class="meter">${c.map((n,i)=>`<span style="width:${n/ws.length*100}%;background:${STC[i]}"></span>`).join('')}</div>
+     <div class="legend">${c.map((n,i)=>`<span><i class="dot" style="background:${STC[i]}"></i>${STN[i]}: ${n}</span>`).join('')}</div>
+     <div class="row" style="justify-content:flex-start;margin-top:14px">
+      <button class="main big" id="exd">⭐ תרגול 10 דקות <span class="en">Practice</span></button>
+      <button class="yel big" id="exm">🏃 מרתון <span class="en">Marathon</span></button>
+      <button class="go big" id="ext">📝 מבחן ניסיון <span class="en">Mock test</span></button></div>
+     <p class="note">התרגול כאן הוא רק על המילים שנבחרו למבחן. האפשרות נסגרת לבד אחרי תאריך המבחן.</p></div>
+    <div class="panel"><h3>המילים למבחן</h3><p>${ws.map(w=>`<b class="en" style="color:${STC[stateOf(w.id)]==='#c3c9e6'?'inherit':STC[stateOf(w.id)]}">${esc(w.en)}</b>`).join(' · ')}</p>
+     <div class="row" style="justify-content:flex-start"><button id="exe">עריכת המבחן</button><button id="exx">${delArm==='exam'?'בטוח? ההכנה תיסגר (ההתקדמות במילים נשמרת)':'סיום ההכנה'}</button></div></div>`;
+    $('#exd').onclick=()=>startSession('daily',true);$('#exm').onclick=()=>startSession('marathon',true);$('#ext').onclick=()=>startSession('test',true);
+    $('#exe').onclick=()=>{exDraft=newDraft();render()};
+    $('#exx').onclick=()=>{if(delArm!=='exam'){delArm='exam';render();return}delArm=null;setMeta({exam:null})};
+    return;
+  }
+  if(!exDraft)exDraft=newDraft();
+  const D=exDraft,ls=lists();
+  const past=e&&examLeft()!=null&&examLeft()<0;
+  app.innerHTML=`<h2>הכנה למבחן <span class="en">Test prep</span></h2>
+  <p class="hint">בוחרים נושאים ומילים ותאריך מבחן. עד המבחן ייפתחו תרגול, מרתון ומבחן ניסיון רק על המילים האלה.</p>
+  ${past?`<p class="note">המבחן הקודם (${esc(e.name||'')}, ${esc(e.date)}) כבר עבר, ולכן ההכנה אליו נסגרה.</p>`:''}
+  <div class="panel"><div class="form"><label>שם המבחן (לא חובה)<input id="exn" value="${esc(D.name)}" placeholder="למשל: מבחן ביחידה 1"></label><label>תאריך המבחן<input type="date" id="exdt" value="${esc(D.date)}" min="${today()}"></label></div></div>
+  <div class="panel"><h3>1. נושאים</h3>${ls.length?`<div class="chips">${ls.map(l=>`<button data-exl="${esc(l.id)}" aria-pressed="${D.lists.has(l.id)}">${esc(l.name||'רשימה')} (${listW(l.id).length})</button>`).join('')}</div>`:'<p class="hint">אין עדיין רשימות. מוסיפים בלשונית "רשימות מילים".</p>'}</div>
+  ${D.lists.size?`<div class="panel"><h3>2. מילים <span class="note">(${D.words.size} נבחרו)</span></h3>
+   ${ls.filter(l=>D.lists.has(l.id)).map(l=>`<h3 style="margin:12px 0 6px;font-size:17px">${esc(l.name)} <button data-exall="${esc(l.id)}" style="min-height:36px;font-size:15px">כולן</button> <button data-exnone="${esc(l.id)}" style="min-height:36px;font-size:15px">אף אחת</button></h3>
+    <div class="chips">${listW(l.id).map(w=>`<button data-exw="${esc(w.id)}" aria-pressed="${D.words.has(w.id)}"><span class="en">${esc(w.en)}</span></button>`).join('')}</div>`).join('')}</div>`:''}
+  <div class="row" style="justify-content:flex-start"><button class="go big" id="exs">שמירה ופתיחת ההכנה</button>${e&&!past?'<button id="exc">ביטול</button>':''}</div><p class="note" id="exnote"></p>`;
+  $('#exn').oninput=ev=>D.name=ev.target.value;$('#exdt').onchange=ev=>D.date=ev.target.value;
+  app.querySelectorAll('[data-exl]').forEach(b=>b.onclick=()=>{const id=b.dataset.exl;if(D.lists.has(id)){D.lists.delete(id);listW(id).forEach(w=>D.words.delete(w.id))}else{D.lists.add(id);listW(id).forEach(w=>D.words.add(w.id))}render()});
+  app.querySelectorAll('[data-exw]').forEach(b=>b.onclick=()=>{const id=b.dataset.exw;D.words.has(id)?D.words.delete(id):D.words.add(id);render()});
+  app.querySelectorAll('[data-exall]').forEach(b=>b.onclick=()=>{listW(b.dataset.exall).forEach(w=>D.words.add(w.id));render()});
+  app.querySelectorAll('[data-exnone]').forEach(b=>b.onclick=()=>{listW(b.dataset.exnone).forEach(w=>D.words.delete(w.id));render()});
+  $('#exc')&&($('#exc').onclick=()=>{exDraft=null;render()});
+  $('#exs').onclick=()=>{const n=$('#exnote');if(!D.date||daysUntil(D.date)<0){n.textContent='צריך לבחור תאריך מבחן (היום או אחר כך).';return}if(!D.words.size){n.textContent='צריך לבחור לפחות מילה אחת.';return}
+    const ok=[...D.words].filter(id=>S.words[id]);exDraft=null;setMeta({exam:{name:D.name.trim(),date:D.date,lists:[...D.lists],words:ok,created:today()}})};
+};
+
 /* ================= who is learning: profiles + backup ================= */
 let pdelArm=null;
 V.who=()=>{
@@ -538,17 +589,18 @@ V.parents=()=>{
 };
 
 /* ================= practice session ================= */
-let ses=null;
+let ses=null,sesExam=false;
+const sesW=()=>sesExam?examW():listW();
 const INT=[0,1,2,4,7,14];
-function startSession(kind){
-  const ws=listW();if(!ws.length)return;
+function startSession(kind,exam=false){
+  sesExam=exam;const ws=sesW();if(!ws.length)return;
   speechSynthesis?.cancel?.();
   ses={kind,conf:{},wsk:{},ms:0,t:Date.now(),limit:10*6e4,extra:false,stars:0,done:[],recent:[],newCount:0,logged:0,breakAt:10*6e4,score:0,missed:[],
-       testQ:kind==='test'?shuffle(ws).slice(0,Math.min(10,ws.length)):null};
+       testQ:kind==='test'?shuffle(ws).slice(0,Math.min(exam?15:10,ws.length)):null,exam};
   view='session';nav();nextWord();
 }
 function pickWord(){
-  const ws=listW();const td=today();
+  const ws=sesW();const td=today();
   const cand=ws.filter(w=>!ses.recent.includes(w.id));const pool=cand.length?cand:ws;
   if(ses.kind==='marathon')return [...pool].sort((a,b)=>((prog(a.id)||{}).box||0)-((prog(b.id)||{}).box||0)||((prog(a.id)||{}).last||0)-((prog(b.id)||{}).last||0))[0];
   const due=pool.filter(w=>prog(w.id)&&prog(w.id).box&&prog(w.id).due<=td).sort((a,b)=>prog(a.id).box-prog(b.id).box);
@@ -570,7 +622,7 @@ function nextWord(){
   if(ses.kind!=='marathon'&&ses.ms>=ses.limit)return endSession();
   if(ses.kind==='marathon'&&ses.ms>=ses.breakAt)return breakScreen();
   const w=pickWord();if(!w)return endSession();
-  ses.w=w;ses.wsk={};ses.steps=stepsFor(w);ses.si=0;ses.good=true;ses.recent=[w.id,...ses.recent].slice(0,Math.min(3,listW().length-1));
+  ses.w=w;ses.wsk={};ses.steps=stepsFor(w);ses.si=0;ses.good=true;ses.recent=[w.id,...ses.recent].slice(0,Math.min(3,sesW().length-1));
   renderStep();
 }
 function rec(step,ok){if(ses&&ses.wsk&&!(step in ses.wsk))ses.wsk[step]=!!ok}
@@ -596,7 +648,7 @@ setInterval(()=>{if(!ses)return;const n=Date.now();if(!document.hidden&&!ses.pau
 
 function frame(inner,coachText,happy=true){
   const k=ses.done.length%2?'alien':'dog';
-  app.innerHTML=`<div class="tbar"><span id="tb"></span></div><div class="stop"><span id="tl"></span><span>${ses.kind==='marathon'?'🏃 מרתון':ses.kind==='test'?'📝 מבחן ניסיון':''}</span><button id="quit">סיום</button></div>
+  app.innerHTML=`<div class="tbar"><span id="tb"></span></div><div class="stop"><span id="tl"></span><span>${ses.exam?'הכנה למבחן · ':''}${ses.kind==='marathon'?'🏃 מרתון':ses.kind==='test'?'📝 מבחן ניסיון':ses.exam?'תרגול':''}</span><button id="quit">סיום</button></div>
   <div class="stage"><div class="coach"><div id="bud">${buddy(k,wear(k),happy)}</div><div class="bubble" id="bub">${coachText}</div></div><div class="card" id="card">${inner}</div></div>`;
   $('#quit').onclick=endSession;
 }
@@ -614,7 +666,7 @@ function solved(ok,firstTry,msg){
 
 function optsFor(w){
   const same=x=>x.id===w.id||x.en.toLowerCase()===w.en.toLowerCase();
-  let o=shuffle(listW().filter(x=>!same(x))).slice(0,3);
+  let o=shuffle(sesW().filter(x=>!same(x))).slice(0,3);
   if(o.length<3)o=o.concat(shuffle(allW().filter(x=>!same(x)&&!o.includes(x))).slice(0,3-o.length));
   return shuffle([w,...o]);
 }
@@ -746,7 +798,7 @@ function endSession(){
 /* ================= shell ================= */
 function nav(){document.querySelectorAll('#nav button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===view))}
 function render(){if(view==='session')return;if(!PR.cur&&view!=='who')view='who';nav();(V[view]||V.home)();app.querySelectorAll('[data-goto]').forEach(b=>b.onclick=()=>go(b.dataset.goto))}
-function go(v){if(v==='who')pdelArm=null;if(ses&&view==='session'){ses=null}view=v;try{localStorage.setItem('ewp-view',v)}catch(e){}render()}
+function go(v){if(v==='who')pdelArm=null;if(v!=='exam')exDraft=null;delArm=null;if(ses&&view==='session'){ses=null}view=v;try{localStorage.setItem('ewp-view',v)}catch(e){}render()}
 function refresh(force){
   $('#stars').textContent='⭐ '+(meta().stars||0);$('#whon').textContent=curP()?curP().name:'מי מתרגלת?';
   if(view==='session')return;
