@@ -156,7 +156,7 @@ td.pk{width:70px}
   </div>
   <nav id="nav">
     <button data-v="home">היום</button>
-    <button data-v="exam">📝 בחינות</button>
+    <button data-v="exam">📝 הכנה למבחן</button>
     <button data-v="mine">המילים שלי</button>
     <button data-v="abc">אותיות</button>
     <button data-v="stories">סיפורים</button>
@@ -499,7 +499,7 @@ let qDraft=null;
 V.exam=()=>{
   if(qDraft)return qEdit();
   const all=quizzes(),open=all.filter(qOpen).reverse(),past=all.filter(q=>!qOpen(q)).reverse();
-  app.innerHTML=`<h2>📝 בחינות <span class="en">Tests</span></h2>
+  app.innerHTML=`<h2>📝 הכנה למבחן <span class="en">Test prep</span></h2>
   <p class="hint">לכל בוחן בוחרים את המילים החדשות שלו. בדרך כלל בוחן כולל גם את כל החומר של הבחנים הקודמים. התרגול לבוחן פתוח עד התאריך שלו.</p>
   ${open.map(q=>{const ws=quizW(q.id),own=quizW(q.id,true).length,c=[0,0,0];ws.forEach(w=>c[trState(w.id)]++);
     return `<div class="panel qcard"><h3>${esc(q.name)}</h3><p class="note" style="margin-top:0">${qDate(q)} · ${ws.length} מילים${ws.length>own?` (${own} חדשות, ועוד ${ws.length-own} מהבחנים הקודמים)`:''}</p>
@@ -961,7 +961,7 @@ function endQuiz(){
   const s=ses;s.paused=true;let body;
   if(s.kind==='qtest')body=`<h2>${s.score} מתוך ${s.dl.length} <span class="en">Good work!</span></h2>${s.missed.length?`<p>כדאי לחזור על:</p><p>${s.missed.map(w=>`<b class="en">${esc(w.en)}</b> = ${esc(heMain(w))}`).join('<br>')}</p>`:'<p>מושלם! 🌟</p>'}`;
   else{const r=s.res,help=r.hint+r.opts;body=`<h2>כל הכבוד! <span class="en">Great work!</span></h2><p style="font-size:22px">${r.self===1?'תרגמת לבד <b>מילה אחת</b>':`תרגמת לבד <b>${r.self}</b> מילים`}${help?`, ועוד <b>${help}</b> בעזרת רמז`:''}. קיבלת <b>${s.stars}</b> ⭐</p>${r.shown?'<p class="note">המילים שהיו קשות יחזרו בתרגול הבא.</p>':''}`}
-  frame(`${body}<div class="row"><button class="yel big" id="again">${s.kind==='qtest'?'עוד בוחן ניסיון':'עוד סבב'}</button><button class="go big" id="home">לבחינות</button></div>`,'<span class="en">See you tomorrow!</span>');
+  frame(`${body}<div class="row"><button class="yel big" id="again">${s.kind==='qtest'?'עוד בוחן ניסיון':'עוד סבב'}</button><button class="go big" id="home">להכנה למבחן</button></div>`,'<span class="en">See you tomorrow!</span>');
   $('#quit').remove();const tb=$('#tb');if(tb)tb.style.width='100%';
   $('#again').onclick=()=>startQuiz(s.qid,s.kind==='qtest');
   $('#home').onclick=()=>{ses=null;view='exam';render()};
