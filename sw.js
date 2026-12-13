@@ -1,5 +1,5 @@
 /* Offline support: keeps the app files on the device. Bump VERSION after each change. */
-const VERSION = 'v5';
+const VERSION = 'v6';
 const FILES = ['./', 'index.html', 'words.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));

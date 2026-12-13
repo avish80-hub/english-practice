@@ -149,6 +149,8 @@ td.pk{width:70px}
 .wide{width:100%;flex-direction:column}.big small{font-size:17px;font-weight:600;opacity:.85}
 .stats4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:18px;text-align:center}.stats4 b{display:block;font-size:26px}.stats4 small{color:var(--mute);font-size:14px}
 .choose{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}.choose button{min-height:72px;font-size:20px;justify-content:flex-start}
+#sndwarn{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:30;max-width:min(92vw,560px);background:var(--red);color:#fff;font-weight:700;padding:12px 16px;border-radius:16px;box-shadow:0 6px 18px #0006}#sndwarn button{min-height:36px;padding:2px 10px;margin-inline-start:8px;background:#fff3;color:#fff;box-shadow:none}
+.bkup{margin-top:16px;padding:12px;border-radius:16px;border:2px dashed var(--line);font-size:16px}
 </style>
 </head>
 <body>
@@ -218,6 +220,11 @@ function boot(){
   if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
   ready=true;if(!PR.cur)view='pick';refresh(true);
 }
+const LBK='ewp-lastbackup';
+function doBackup(){const b=new Blob([JSON.stringify(backupData(),null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='english-practice-backup-'+today()+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);try{localStorage.setItem(LBK,today())}catch(e){}}
+const backupDue=()=>{let d=null;try{d=localStorage.getItem(LBK)}catch(e){}return !d||daysUntil(d)<=-7};
+/* end of a session: a small weekly backup offer (not every time – every tap adds another file to Downloads) */
+function backupOffer(){if(!backupDue())return;const c=$('#card');if(!c)return;c.insertAdjacentHTML('beforeend',`<div class="bkup" id="bkup">💾 ${(()=>{try{return localStorage.getItem(LBK)}catch(e){return null}})()?'עבר שבוע מהגיבוי האחרון.':'עוד לא נשמר גיבוי.'} כדאי לשמור עותק של ההתקדמות. <button class="go" id="bkupb">שמירת גיבוי</button></div>`);$('#bkupb').onclick=()=>{doBackup();$('#bkup').textContent='✅ הגיבוי נשמר בתיקיית ההורדות.'}}
 function backupData(){const o={app:'english-practice',v:1,saved:new Date().toISOString(),shared:jget(KS),profiles:PR,own:{}};PR.list.forEach(p=>o.own[p.id]=jget(KO(p.id)));return o}
 function restoreData(o){if(!o||o.app!=='english-practice'||!o.shared||!o.profiles)throw new Error('bad');jset(KS,o.shared);Object.entries(o.own||{}).forEach(([id,v])=>{if(v)jset(KO(id),v)});PR=o.profiles;jset(KP,PR);loadShared();if(PR.cur&&!curP())PR.cur=null;loadOwn()}
 
@@ -227,20 +234,31 @@ const pickVoices=()=>{const v=speechSynthesis.getVoices();vEn=v.find(x=>/en[-_]U
 if('speechSynthesis' in window){pickVoices();speechSynthesis.onvoiceschanged=pickVoices}
 const rate=()=>$('#slow').checked?0.75:1;
 let soundVia='',soundErr='';
-function browserSay(text,lang,r0){
-  if(!('speechSynthesis' in window)){soundErr='הדפדפן לא תומך בהקראה';return Promise.resolve(false)}
-  const v=lang==='he'?vHe:vEn;
+/* Chrome's speech engine can get stuck (seen on a Mac): speak() never starts and gives no error.
+   Detect that, reset the engine and retry once; if it is still stuck, tell the user what to do. */
+let sndStuck=false;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function speakOnce(text,lang,r0,useVoice){
+  const v=useVoice?(lang==='he'?vHe:vEn):null;
   return new Promise(res=>{
-    try{speechSynthesis.cancel()}catch(e){}
-    setTimeout(()=>{
-      const u=new SpeechSynthesisUtterance(text);if(v)u.voice=v;u.lang=v?v.lang:(lang==='he'?'he-IL':'en-US');u.rate=r0||(lang==='he'?1:rate());
-      let done=false;const fin=ok=>{if(!done){done=true;res(ok)}};
-      u.onend=()=>fin(true);u.onerror=e=>{soundErr='שגיאת הקראה בדפדפן: '+(e.error||'');fin(false)};
-      setTimeout(()=>fin(true),text.length*140+2500);
-      try{speechSynthesis.resume();speechSynthesis.speak(u);soundVia='הדפדפן'}catch(e){fin(false)}
-    },60);
+    const u=new SpeechSynthesisUtterance(text);if(v)u.voice=v;u.lang=v?v.lang:(lang==='he'?'he-IL':'en-US');u.rate=r0||(lang==='he'?1:rate());
+    let started=false,done=false;const fin=r=>{if(!done){done=true;res(r)}};
+    u.onstart=()=>{started=true};u.onend=()=>fin('ok');u.onerror=e=>{if(e.error==='canceled'||e.error==='interrupted')return fin('cut');soundErr='שגיאת הקראה בדפדפן: '+(e.error||'');fin('err')};
+    setTimeout(()=>{if(!started&&!done)fin('stuck')},1800);
+    setTimeout(()=>fin(started?'ok':'stuck'),text.length*140+3000);
+    try{speechSynthesis.resume();speechSynthesis.speak(u)}catch(e){fin('err')}
   });
 }
+async function browserSay(text,lang,r0){
+  if(!('speechSynthesis' in window)){soundErr='הדפדפן לא תומך בהקראה';return false}
+  if(speechSynthesis.speaking||speechSynthesis.pending){speechSynthesis.cancel();await sleep(80)}
+  let r=await speakOnce(text,lang,r0,true);
+  if(r==='stuck'){speechSynthesis.cancel();await sleep(250);r=await speakOnce(text,lang,r0,false)}
+  if(r==='stuck'){speechSynthesis.cancel();sndStuck=true;soundErr='מנוע הקול של הדפדפן לא מגיב';showSndWarn();return false}
+  sndStuck=false;hideSndWarn();soundVia='הדפדפן';return r==='ok';
+}
+function showSndWarn(){let d=$('#sndwarn');if(!d){d=document.createElement('div');d.id='sndwarn';d.innerHTML='🔇 הקול של הדפדפן לא עובד כרגע. סגרו את הדפדפן לגמרי ופתחו שוב (במחשב: יציאה מ-Chrome). אם זה לא עוזר – הפעלה מחדש של המכשיר. <button id="sndx" aria-label="סגירה">✕</button>';document.body.appendChild(d);d.querySelector('#sndx').onclick=()=>d.hidden=true}d.hidden=false}
+function hideSndWarn(){const d=$('#sndwarn');if(d)d.hidden=true}
 let lastTap=null,lastTapT=0;
 document.addEventListener('pointerdown',e=>{const b=e.target.closest('button,.wd,[data-say]');if(!b||b.disabled)return;lastTap=b;lastTapT=Date.now();if(b.matches('[data-o],[data-c],[data-t],[data-mh],[data-qo]'))return;b.classList.add('tap');setTimeout(()=>b.classList.remove('tap'),300)},true);
 async function say(text,lang='en',r0){
@@ -601,7 +619,7 @@ V.who=(pickOnly)=>{
   const addp=()=>{const id=addProfile($('#pn').value);if(id)setProfile(id)};$('#pnb').onclick=addp;$('#pn').onkeydown=e=>{if(e.key==='Enter')addp()};
   app.querySelectorAll('[data-ren]').forEach(i=>i.onchange=()=>{const x=PR.list.find(y=>y.id===i.dataset.ren);const v=i.value.trim().slice(0,20);if(x&&v){x.name=v;jset(KP,PR);refresh(true)}});
   app.querySelectorAll('[data-pdel]').forEach(b=>b.onclick=()=>{const id=b.dataset.pdel;if(pdelArm!==id){pdelArm=id;render();return}pdelArm=null;PR.list=PR.list.filter(y=>y.id!==id);try{localStorage.removeItem(KO(id))}catch(e){}if(PR.cur===id){PR.cur=null;loadOwn()}jset(KP,PR);render();refresh()});
-  $('#bk').onclick=()=>{const b=new Blob([JSON.stringify(backupData(),null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='english-practice-backup-'+today()+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);$('#bkn').textContent='הקובץ נשמר בהורדות.'};
+  $('#bk').onclick=()=>{doBackup();$('#bkn').textContent='הקובץ נשמר בהורדות.'};
   $('#rs').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{restoreData(JSON.parse(await f.text()));$('#bkn').textContent='';view=PR.cur?'home':'who';render();refresh()}catch(err){$('#bkn').textContent='הקובץ לא נראה כמו גיבוי של האפליקציה הזו. שום דבר לא השתנה.'}e.target.value=''};
 };
 
@@ -863,6 +881,7 @@ function endSession(){
   $('#quit').remove();const tb=$('#tb');if(tb)tb.style.width='100%';
   $('#more')&&($('#more').onclick=()=>{s.extra=true;s.limit+=5*6e4;s.paused=false;s.t=Date.now();nextWord()});
   $('#home').onclick=()=>{ses=null;view='home';render()};
+  backupOffer();
 }
 
 /* ================= quiz practice: English word → Hebrew meaning ================= */
@@ -1009,6 +1028,7 @@ function endQuiz(){
   $('#quit').remove();const tb=$('#tb');if(tb)tb.style.width='100%';
   $('#again').onclick=()=>startQuiz(s.qid,s.kind==='qtest');
   $('#home').onclick=()=>{ses=null;view='exam';render()};
+  backupOffer();
 }
 
 /* ================= shell ================= */
@@ -1038,7 +1058,7 @@ $('#whob').onclick=()=>go('pick');
 app.addEventListener('click',e=>{const t=e.target.closest('[data-say]');if(t&&!t.closest('button[data-o],button[data-c],button[data-t]')){const s=t.dataset.say;if(!s)return;t.classList.add('say');say(s,t.dataset.lang||'en').then(()=>t.classList.remove('say'))}});
 $('#sndt').onclick=async()=>{soundErr='';soundVia='';$('#snds').textContent='מנגן…';await say('Hello! Can you hear me?');
   const nv='speechSynthesis' in window?speechSynthesis.getVoices().length:-1;
-  $('#snds').textContent=`${soundVia?'קול: '+soundVia:'לא הושמע'}${soundErr?' · '+soundErr:''} · קולות בדפדפן: ${nv<0?'אין תמיכה':nv}`};
+  $('#snds').textContent=`${sndStuck?'🔇 הקול של הדפדפן תקוע':soundVia?'קול: '+soundVia:'לא הושמע'}${soundErr?' · '+soundErr:''} · קולות בדפדפן: ${nv<0?'אין תמיכה':nv}`};
 boot();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
