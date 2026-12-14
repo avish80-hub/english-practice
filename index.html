@@ -939,7 +939,7 @@ function qPassage(){
   if(ses.line>=ses.items.length){if(ses.again.length){ses.items=[...ses.items,...ses.again];ses.again=[]}else return qDictIntro()}
   ses.qlabel='';
   const i=ses.line,w=ses.items[i],p=prog(w.id)||{};
-  ses.st={w,tries:0,hint:0,opts:(p.tr||0)===0&&!p.tl};
+  ses.st={w,tries:0,hint:0,opts:false,newW:(p.tr||0)===0&&!p.tl,t0:Date.now()};
   const lines=ses.items.map((x,k)=>{const parts=markSent(x).split('*'),word=parts[1]||x.en;
     const tg=k<i?`<span class="tw ok"><small>${esc(heMain(x))}</small>${esc(word)}</span>`:k===i?`<button class="tw now" id="tw">${esc(word)}</button>`:`<span class="tw">${esc(word)}</span>`;
     const after=parts.slice(2).join('');return `<p class="ln${k===i?' on':''}">${sentHTML(parts[0]||'')} ${tg}${/^[\s]*[.,!?;:]/.test(after)?'':' '}${sentHTML(after)}</p>`}).join('');
@@ -957,7 +957,7 @@ function qBar(keep=''){
    ${opts?`<div class="hopts">${opts.map(x=>`<button data-qo="${esc(x.id)}">${esc(heMain(x))}</button>`).join('')}</div>`
    :`<div class="arow"><input id="qa" class="hein" autocomplete="off" placeholder="כתבי כאן בעברית">${SR?'<button class="spk" id="qmic" aria-label="לומר בקול">🎤</button>':''}<button class="go" id="qchk">בדיקה</button></div>
    ${st.hint?`<p style="margin:8px 0 0;font-size:22px"><span style="font-size:34px;vertical-align:middle;display:inline-block;width:44px">${picHTML(w)}</span>${st.hint>=2?` מתחיל באות <b>${esc(heMain(w)[0]||'')}</b>`:''}</p>`:''}
-   <div class="row" style="justify-content:center;margin-top:8px"><button id="qhint">💡 ${st.hint>=2?'אפשרויות':'רמז'}</button></div>`}
+   <div class="row" style="justify-content:center;margin-top:8px" id="qhw">${hintWait(st)>0?'':`<button id="qhint">💡 ${st.hint>=2?'אפשרויות':'רמז'}</button>`}</div>`}
    <div class="fb" id="qfb"></div>`;
   $('#qsay').onclick=()=>say(w.en);
   if(opts){
@@ -970,12 +970,16 @@ function qBar(keep=''){
   const chk=()=>{const r=heCheck(inp.value,w,ses.pool);if(r==null)return;
     if(r){qDone(st.hint||st.tries?'hint':'self',r==='near'?`נכון! כותבים: ${heMain(w)}`:'');return}
     st.tries++;coach('<span class="en">Almost!</span>',false);
-    if(st.tries>=2){st.opts=true;qBar();$('#qfb').textContent='בחרי מהאפשרויות 👇';return}
-    st.hint=Math.max(st.hint,2);say(w.en);qBar(inp.value);$('#qfb').textContent='עוד לא. הנה רמז 👇'};
+    st.t0=Date.now();if(st.tries>=2||st.newW)st.hint=Math.max(st.hint,2);
+    qBar(inp.value);$('#qfb').textContent='עוד לא. תחשבי שוב 🤔'};
   $('#qchk').onclick=chk;inp.onkeydown=e=>{if(e.key==='Enter')chk()};
   micFor($('#qmic'),inp,chk);
-  $('#qhint').onclick=()=>{const v=inp.value;if(st.hint>=2){st.opts=true;qBar();return}st.hint++;if(st.hint===1)say(w.en);qBar(v)};
+  const hb=()=>{const h=$('#qhint');if(h)h.onclick=()=>{const v=inp.value;if(st.hint>=2){st.opts=true;qBar();return}st.hint++;if(st.hint===1)say(w.en);st.t0=Date.now();qBar(v)}};hb();
+  const wait=hintWait(st);if(wait>0&&wait<HINT_WAIT+1)setTimeout(()=>{if(ses&&ses.st===st&&!st.fin&&!st.opts&&hintWait(st)<=50){const box=$('#qhw');if(box){box.innerHTML=`<button id="qhint">💡 ${st.hint>=2?'אפשרויות':'רמז'}</button>`;hb()}}},wait);
 }
+// No hint before her first try; the hint button appears 15 s after a wrong try, and each further hint 15 s after the previous one (Avishai, 14.12.2026)
+const HINT_WAIT=15000;
+function hintWait(st){return st.tries?Math.max(0,HINT_WAIT-(Date.now()-(st.t0||0))):Infinity}
 function qDone(level,msg){
   const st=ses.st,w=st.w;if(st.fin)return;st.fin=true;
   ses.res[level]++;const self=level==='self';
