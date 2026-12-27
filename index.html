@@ -220,6 +220,10 @@ function loadShared(){const o=jget(KS);if(o){S.words=o.words||{};S.lists=o.lists
   Object.entries(window.BOOK_LISTS||{}).forEach(([lid,[name,rows]],n)=>{if(S.seeded[lid])return;S.seeded={...S.seeded,[lid]:1};
     S.lists={...S.lists,[lid]:{name,test:'',created:10+n}};S.words={...S.words};
     rows.split('\n').forEach((l,i)=>{const [en,he,pic,sent,clue]=l.split('|');S.words[lid+'-'+en.toLowerCase().replace(/[^a-z]+/g,'_')]={en,he,pic,sent,clue,list:lid,added:i+1}})});
+  if(S.lists.extra1&&S.lists.extra1.name==='מזג אוויר ומשחק')S.lists={...S.lists,extra1:{...S.lists.extra1,name:'Unit 2 – חלק 1: מזג אוויר ומשחק'}};
+  /* quiz 2 = units 1-2; added once, and not if the parent already made a quiz with the unit 2 words */
+  if(!S.seeded.q2){S.seeded={...S.seeded,q2:1};const qs=Object.values(S.quizzes),ls=['extra1','book2'].filter(l=>S.lists[l]);
+    if(ls.length&&!qs.some(q=>(q.lists||[]).includes('book2')||q.name==='בוחן 2'))S.quizzes={...S.quizzes,q2:{name:'בוחן 2',date:'',lists:S.quizzes.q1?ls:['unit1',...ls].filter(l=>S.lists[l]),skip:[],cum:true,created:Math.max(2,...qs.map(q=>(q.created||0)+1))}}}
   saveShared()}
 function loadOwn(){const o=(PR.cur&&jget(KO(PR.cur)))||{};OWN.forEach(c=>S[c]=o[c]||{})}
 const saveShared=()=>jset(KS,{words:S.words,lists:S.lists,quizzes:S.quizzes,seeded:S.seeded});
@@ -551,7 +555,8 @@ const qOpen=q=>!q.date||qLeft(q)>=0;
 const qOwnIds=q=>{const sk=new Set(q.skip||[]),ids=[];(q.lists||[]).forEach(l=>listW(l).forEach(w=>{if(!sk.has(w.id))ids.push(w.id)}));return ids};
 function quizW(qid,onlyOwn){const all=quizzes(),i=all.findIndex(q=>q.id===qid);if(i<0)return[];const ids=new Set(qOwnIds(all[i]));
   if(!onlyOwn&&all[i].cum!==false)all.slice(0,i).forEach(q=>qOwnIds(q).forEach(id=>ids.add(id)));
-  return allW().filter(w=>ids.has(w.id)).sort((a,b)=>(a.added||0)-(b.added||0))}
+  const own=new Set(qOwnIds(all[i])),lc=w=>(S.lists[w.list]||{}).created||0; // this quiz's own words first, then earlier material, each in book order
+  return allW().filter(w=>ids.has(w.id)).sort((a,b)=>own.has(b.id)-own.has(a.id)||lc(a)-lc(b)||(a.added||0)-(b.added||0))}
 const nextQuiz=()=>{const o=quizzes().filter(qOpen).filter(q=>quizW(q.id).length);const d=o.filter(q=>q.date).sort((a,b)=>a.date.localeCompare(b.date));return d[0]||o[o.length-1]||null};
 const qDate=q=>{const d=qLeft(q);if(d==null)return 'עוד אין תאריך';const dd=`${q.date.slice(8)}/${q.date.slice(5,7)}`;return d<0?'עבר ('+dd+')':d===0?'היום!':d===1?'מחר ('+dd+')':`עוד ${d} ימים (${dd})`};
 const trState=id=>{const p=prog(id);if(!p)return 0;if((p.tr||0)>=2)return 2;return (p.tr||p.tl)?1:0};
