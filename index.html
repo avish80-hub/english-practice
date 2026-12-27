@@ -99,6 +99,8 @@ h3{margin:0 0 10px;font-size:21px}
 .spell{display:flex;gap:6px;justify-content:center;font-size:clamp(38px,8vw,52px);margin:12px 0;direction:ltr;flex-wrap:wrap}
 .spell span{min-width:.9em;border-bottom:5px solid var(--blue);padding:0 4px;font-family:Andika,sans-serif}
 .spell span.sp{border:0;min-width:.5em}
+.spell span.now{border-bottom-color:var(--sun);background:light-dark(#fff3d6,#3a3320);border-radius:10px 10px 0 0}
+.rrdots{display:flex;gap:14px;justify-content:center;margin:14px 0;direction:ltr}.rrdots span{width:52px;height:52px;border-radius:50%;border:3px solid var(--line);display:grid;place-items:center;font-size:22px;font-weight:700}.rrdots .now{border-color:var(--sun)}.rrdots .ok{background:var(--okb);border-color:transparent}
 .letters{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;direction:ltr}
 .letters button{font-size:32px;min-width:64px;min-height:64px;font-family:Andika,sans-serif}
 .typed{max-width:360px;margin:10px auto;font-size:32px;text-align:center;direction:ltr;font-family:Andika,sans-serif}
@@ -459,15 +461,62 @@ const STORIES=[
  {t:'In Space',p:'🚀',s:['I see the moon.','I see a big star.','A little dog is in a rocket.','The rocket can fly.','The dog is happy.']},
 ];
 let storyIdx=0,cur=null;
+/* repeated reading: one short text, read aloud three times. The recording stays in memory only and is never saved or sent. */
+const RR=[
+ {id:'class',l:0,t:'My Class',p:'🏫',s:['This is my class.','We have a new teacher.','The teacher is nice.','I see a big board and ten chairs.','I like my school.'],q:'מי חדש בכיתה?',o:['המורה','הכלב','האח']},
+ {id:'bag',l:0,t:'My Red Bag',p:'🎒',s:['I have a red bag.','I have a book, a pen and a pencil.','I need an eraser.','My friend Dan has an eraser.','Thanks, Dan!'],q:'מה היא צריכה?',o:['מחק','ספר','תיק']},
+ {id:'kite',l:1,t:'The Kite',p:'🪁',s:['Today is sunny and warm.','I go to the park with my brother.','We play basketball.','My brother can fly a kite.','Look! The kite is in a tree!','That is so funny.'],q:'איפה העפיפון בסוף?',o:['על עץ','בבית','בבריכה']},
+ {id:'snow',l:1,t:'Snow!',p:'❄️',s:['It is winter and it is cold.','I wear a coat, a hat and boots.','I go to the park with my mother.','The snow is white and beautiful.','We play in the snow.','I go home and I eat hot soup.'],q:'מה היא אוכלת בבית?',o:['מרק חם','גלידה','תפוח']},
+ {id:'shoe',l:2,t:'Where Is My Shoe?',p:'👟',s:['Maya wants to go to school, but she has only one shoe.','She looks near the chair and under the bed.','She sees books and socks, but no shoe.','Then she looks at her small dog.','He has the shoe in his mouth!','Maya is happy, and the dog is happy too.'],q:'איפה הייתה הנעל?',o:['בפה של הכלב','מתחת למיטה','בבית הספר']},
+ {id:'friend',l:2,t:'A New Friend',p:'🤝',s:['Adam is new in town, and he has no friends here.','On a sunny day he goes to the park with his kite.','A girl comes and looks at the sky.','“Your kite is beautiful!” she says.','They play together and eat ice cream.','Adam goes home and says, “Mom, I have a friend!”'],q:'למה אדם שמח בסוף?',o:['יש לו חברה חדשה','הוא קיבל עפיפון חדש','הוא חזר לעיר הישנה']}];
+let rrOn=false,rrId='class',rrStop=null;
+const rrSt=()=>(S.stats.app||{}).rr||{};
+const rrOpen=()=>RR.filter(x=>x.l===1&&rrSt()[x.id]).length>=2;
+const stTabs=()=>`<div class="chips"><button data-rr="0" aria-pressed="${!rrOn}">📖 סיפורים</button><button data-rr="1" aria-pressed="${rrOn}">🎙️ קוראים 3 פעמים</button></div>`;
+const bindTabs=()=>app.querySelectorAll('[data-rr]').forEach(b=>b.onclick=()=>{rrStop&&rrStop();rrOn=b.dataset.rr==='1';V.stories()});
+function reread(){
+  const x=RR.find(r=>r.id===rrId)||RR[0],nW=x.s.join(' ').split(' ').length,times=[],urls=[];let t0=0,rec=null,stream=null,phase='idle',alive=true;
+  const canRec=!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.MediaRecorder);
+  app.innerHTML=`<h2>סיפורים</h2>${stTabs()}${ins('קוראים את אותו טקסט בקול 3 פעמים. בכל פעם זה נעשה קל יותר.','Read the same text three times.')}
+  ${[['יחידה 1',0],['יחידה 2',1],['⭐ אתגר',2]].map(([n,l])=>`<div class="chips"><b>${n}</b>${RR.filter(r=>r.l===l).map(r=>`<button data-rt="${r.id}" class="en" aria-pressed="${r.id===x.id}" ${l===2&&!rrOpen()?'disabled':''}>${rrSt()[r.id]?'✅ ':''}${esc(r.t)}</button>`).join('')}${l===2&&!rrOpen()?'<span class="note">🔒 נפתח אחרי שני הטקסטים של יחידה 2</span>':''}</div>`).join('')}
+  <div class="panel story"><div class="prompt" style="text-align:center;font-size:64px">${x.p}</div><h2 class="en" style="text-align:center">${esc(x.t)}</h2>
+  ${x.s.map((l,i)=>`<p class="en" data-l="${i}">${l.split(' ').map(w=>`<span class="wd" data-say="${esc(w.replace(/[^A-Za-z' ]/g,''))}">${esc(w)}</span>`).join(' ')}</p>`).join('')}
+  <div class="rrdots" id="rd"></div><div class="row" id="rb"></div><div class="fb" id="fb" style="text-align:center"></div><div id="ra"></div></div>
+  <p class="note">${canRec?'ההקלטה נשמעת רק כאן ונמחקת כשיוצאים מהמסך. היא לא נשמרת ולא נשלחת.':'בדפדפן הזה אין הקלטה, אבל אפשר לקרוא ולהתקדם כרגיל.'}</p>`;
+  bindTabs();app.querySelectorAll('[data-rt]').forEach(b=>b.onclick=()=>{rrStop&&rrStop();rrId=b.dataset.rt;V.stories()});
+  const F=t=>{const f=$('#fb');if(alive&&f)f.textContent=t};
+  const off=()=>{if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}};
+  rrStop=()=>{alive=false;rrStop=null;try{rec&&rec.state!=='inactive'&&rec.stop()}catch(e){}off();urls.forEach(u=>URL.revokeObjectURL(u));try{speechSynthesis.cancel()}catch(e){}};
+  const bar=()=>{if(!alive)return;const n=times.length;$('#rd').innerHTML=[0,1,2].map(i=>`<span class="${i<n?'ok':i===n?'now':''}">${i<n?'⭐':i+1}</span>`).join('');
+    $('#rb').innerHTML=phase==='rec'?'<button class="main" id="re">⏹️ סיימתי לקרוא</button>':n<3?`<button id="rl">🔊 לשמוע קודם</button><button class="main" id="rs">🎙️ קריאה ${n+1}: אני קוראת</button>`:'';
+    if($('#rl'))$('#rl').onclick=async()=>{if(phase!=='idle')return;phase='play';$('#rs').disabled=$('#rl').disabled=true;for(let i=0;i<x.s.length&&alive;i++){const sp=[...app.querySelectorAll(`[data-l="${i}"] .wd`)];sp.forEach(z=>z.classList.add('say'));await say(x.s[i]);sp.forEach(z=>z.classList.remove('say'))}phase='idle';bar()};
+    if($('#rs'))$('#rs').onclick=start;if($('#re'))$('#re').onclick=stop};
+  async function start(){if(phase!=='idle')return;phase='wait';$('#rs').disabled=true;$('#ra').innerHTML='';F('');
+    let ch=[];rec=null;
+    if(canRec){try{const st=await navigator.mediaDevices.getUserMedia({audio:true});if(!alive){st.getTracks().forEach(t=>t.stop());return}stream=st;rec=new MediaRecorder(st);rec.ondataavailable=e=>e.data.size&&ch.push(e.data);
+      rec.onstop=()=>{off();if(!alive||!ch.length||rec.skip)return;const u=URL.createObjectURL(new Blob(ch,{type:rec.mimeType}));urls.push(u);$('#ra').innerHTML='<p style="text-align:center">רוצה לשמוע איך קראת?</p>';const a=document.createElement('audio');a.controls=true;a.src=u;a.style.width='100%';$('#ra').append(a)};rec.start()}catch(e){rec=null;off();if(!alive)return}}
+    phase='rec';t0=Date.now();bar();F(rec?'🔴 מקליטה. קראי בקול, בקצב שלך':'קראי בקול, בקצב שלך')}
+  function stop(){const sec=(Date.now()-t0)/1000,short=sec<nW*.2;phase='idle';if(rec){rec.skip=short;try{rec.stop()}catch(e){off()}}
+    if(short){bar();F('זה היה מהר מדי. קראי את כל הטקסט בקול, מההתחלה');return}
+    times.push(sec);bar();const n=times.length;F(n===1?'🌟 '+rnd(CHEER)+' עכשיו פעם שנייה':n===2?'🌟 עוד פעם אחת!':times[2]<times[0]*.95?'🌟 שמת לב? הפעם קראת יותר בקלות!':'🌟 קראת 3 פעמים!');if(n===3)ask()}
+  function ask(){let miss=0;const d=document.createElement('div');d.innerHTML=`<p style="text-align:center"><b>${x.q}</b></p><div class="opts">${shuffle(x.o).map(o=>`<button data-k="${esc(o)}">${esc(o)}</button>`).join('')}</div>`;$('#rb').replaceWith(d);
+    d.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{if(b.dataset.k!==x.o[0]){miss++;b.classList.add('no');b.disabled=true;F('חפשי את התשובה בטקסט');return}
+      b.classList.add('ok');d.querySelectorAll('[data-k]').forEach(z=>z.disabled=true);const a=S.stats.app||{},r=rrSt(),was=rrOpen();put('stats','app',{...a,rr:{...r,[x.id]:{n:((r[x.id]||{}).n||0)+1,first:Math.round(times[0]),last:Math.round(times[2]),d:today()}}});drillDone('reread',!miss);
+      F('🌟 '+rnd(CHEER)+(!was&&rrOpen()?' נפתחו לך טקסטים של אתגר!':''));const nx=RR[(RR.indexOf(x)+1)%RR.length];d.insertAdjacentHTML('beforeend',`<div class="row"><button class="go big" id="rn">טקסט אחר ←</button></div>`);$('#rn').onclick=()=>{rrStop&&rrStop();rrId=nx.l===2&&!rrOpen()?RR[0].id:nx.id;V.stories();app.scrollIntoView({block:'start'})}})}
+  bar();
+}
 V.stories=()=>{
+  if(rrStop)rrStop();
+  if(rrOn)return reread();
   const st=STORIES[storyIdx];
-  app.innerHTML=`<h2>סיפורים</h2>${ins('לוחצים על מילה כדי לשמוע אותה. 🔊 מקריא משפט'+(canListen()?', ו-🎤 בודק את הקריאה שלך.':'.'),'Tap a word to hear it.'+(canListen()?' Tap the microphone and read.':''))}
+  app.innerHTML=`<h2>סיפורים</h2>${stTabs()}${ins('לוחצים על מילה כדי לשמוע אותה. 🔊 מקריא משפט'+(canListen()?', ו-🎤 בודק את הקריאה שלך.':'.'),'Tap a word to hear it.'+(canListen()?' Tap the microphone and read.':''))}
   <div class="chips">${STORIES.map((s,i)=>`<button data-st="${i}" aria-pressed="${i===storyIdx}" class="en">${esc(s.t)}</button>`).join('')}</div>
   <div class="panel story"><div class="prompt" style="text-align:center;font-size:64px">${st.p}</div><h2 class="en" style="text-align:center">${esc(st.t)}</h2>
   ${st.s.map((s,i)=>`<div class="sline" data-s="${i}"><p class="en">${s.split(' ').map(w=>`<span class="wd" data-say="${esc(w.replace(/[^A-Za-z' ]/g,''))}">${esc(w)}</span>`).join(' ')}</p>
    <button class="go" data-play="${i}" aria-label="הקראת המשפט">🔊</button>${canListen()?`<button class="mic" data-mic="${i}" aria-label="אני קוראת">🎤</button>`:''}</div><div class="heard" id="h${i}"></div>`).join('')}
   <div class="row"><button class="main" id="all">🔊 הקראת כל הסיפור</button></div><div class="fb" id="fb" style="text-align:center"></div></div>
   ${canListen()?'':'<p class="note">בדיקת קריאה בקול עובדת בדפדפן Chrome.</p>'}`;
+  bindTabs();
   app.querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>{storyIdx=+b.dataset.st;V.stories()});
   const playS=async i=>{const sp=[...app.querySelectorAll(`[data-s="${i}"] .wd`)];sp.forEach(s=>s.classList.add('say'));await say(st.s[i]);sp.forEach(s=>s.classList.remove('say'))};
   app.querySelectorAll('[data-play]').forEach(b=>b.onclick=()=>playS(+b.dataset.play));
@@ -1130,7 +1179,7 @@ const LIVE=['write','drill','stories'];
 function flushAct(){if(actMs<5000)return;const d=S.sessions[today()]||{};const m=actMs;actMs=0;put('sessions',today(),{...d,ms:(d.ms||0)+m,words:d.words||0,stars:d.stars||0})}
 setInterval(()=>{if(LIVE.includes(view)&&!document.hidden&&Date.now()-actLast<45000){actMs+=1000;if(actMs>=60000)flushAct()}},1000);
 function drillDone(k,first){const s=S.stats.app||{},d={...(s.dr||{})},a=d[k]||[0,0];d[k]=[a[0]+(first?1:0),a[1]+1];put('stats','app',{...s,dr:d});addStar(first?2:1)}
-const DRN={check:'יודעת מה המילה אומרת',find:'מוצאת מילים לפי נושא',riddle:'מבינה רמז וכותבת את המילה',trace:'כתיבה ביד: מעבר על האותיות',copy:'כתיבה ביד: העתקה',alone:'כתיבה ביד: לבד מהשמעה',hunt:'מוצאת מילה וסופרת',sound:'מזהה צלילים במילים',order:'מבדילה בין מילים דומות בשמיעה',draw:'קוראת תיאור ומציירת',sum:'תרגילי חשבון במילים',color:'קוראת וצובעת',yesno:'קוראת ועונה yes / no',match:'מתאימה תשובה לשאלה',phrase:'מבינה משפטים שימושיים',me:'עונה על שאלות בכתב'};
+const DRN={build:'בונה מילים מצלילים וקוראת אותן',reread:'קוראת טקסט 3 פעמים בקול ומבינה אותו',check:'יודעת מה המילה אומרת',find:'מוצאת מילים לפי נושא',riddle:'מבינה רמז וכותבת את המילה',trace:'כתיבה ביד: מעבר על האותיות',copy:'כתיבה ביד: העתקה',alone:'כתיבה ביד: לבד מהשמעה',hunt:'מוצאת מילה וסופרת',sound:'מזהה צלילים במילים',order:'מבדילה בין מילים דומות בשמיעה',draw:'קוראת תיאור ומציירת',sum:'תרגילי חשבון במילים',color:'קוראת וצובעת',yesno:'קוראת ועונה yes / no',match:'מתאימה תשובה לשאלה',phrase:'מבינה משפטים שימושיים',me:'עונה על שאלות בכתב'};
 
 /* ================= writing tab ================= */
 const NUMW=['zero','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve'];
@@ -1202,11 +1251,50 @@ const QA=[['What’s your name?','My name is Dana.'],['How old are you?','I’m 
 const PH=[['What’s your name?','איך קוראים לך?'],['Where do you live?','איפה את גרה?'],['I live in…','אני גרה ב…'],['How old are you?','בת כמה את?'],['I’m … years old.','אני בת …'],['Do you have…?','יש לך…?'],['I don’t have…','אין לי…'],['Let’s go!','בואו נלך!'],['What’s your favorite…?','מה ה… האהוב עלייך?'],['What’s the weather today?','מה מזג האוויר היום?'],['Today is…','היום…'],['Can you…?','את יכולה…?'],['I can’t…','אני לא יכולה…'],['There’s…','יש… (אחד)'],['There are…','יש… (הרבה)'],['Do you want…?','את רוצה…?'],['I don’t want…','אני לא רוצה…']];
 const ME=[['What’s your name?','My name is'],['How old are you?','I am'],['What’s your favorite food?','My favorite food is'],['What’s your favorite color?','My favorite color is'],['What’s your favorite day?','My favorite day is'],['What’s your favorite lesson?','My favorite lesson is'],['What’s the weather today?','Today is'],['What can you do?','I can']];
 const CATS=[['שלושה דברים שלובשים בחורף',['coat','boots','socks'],['swimsuit','kite','cake','tree','lion']],['שלושה דברים שלובשים',['dress','shirt','pants','shoes','swimsuit'],['cloud','bread','door','horse','lake','picture']],['שלושה חלקי פנים',['nose','mouth','eyes','ears'],['kite','wall','snow','bike','soup','store']],['שלוש עונות',['summer','winter','spring','autumn'],['sleep','stand','sunny','pool','shirt','water']],['שלושה בני משפחה',['mother','father','sister','brother','baby'],['teacher','doctor','king','driver','wolf','tree']],['שלוש חיות',['lion','turtle','penguin','horse','monkey','bear','wolf'],['table','menu','train','grass','fork','party']],['שלושה דברים שאוכלים',['bread','cheese','tomato','cookie','apple','meat'],['window','helmet','boat','key','hotel','star']],['שני דברים ששותים',['water','juice','coffee'],['wood','floor','hair','truck','cape','wind']],['שלושה דברים שנוסעים בהם',['car','train','bike','boat','truck','plane'],['bedroom','potato','smile','queen','fire','sky']],['שלושה חדרים או מקומות בבית',['kitchen','bedroom','living room'],['station','lake','beach','bakery','farm','sea']],['שני דברים שמטפסים עליהם',['tree','wall'],['soup','music','juice','day','rain','smile']],['שלושה דברים שעושים עם ספר או עיפרון',['read','write','draw'],['sleep','walk','eat','fly','drink','climb']],['שלושה כיוונים',['left','right','north','south','east','west'],['short','noon','best','meal','under','why']],['שלוש מילות שאלה',['who','what','when','why','where'],['wall','warm','with','we','wet','week']]];
+/* word chains: each word differs from the one before it in one tile. [level, sound, [[tiles, hebrew], ...]] */
+const CHAIN=[
+ [0,'a / o',[['c|a|t','חתול'],['h|a|t','כובע'],['h|o|t','חם'],['p|o|t','סיר']]],[0,'e / i',[['p|e|n','עט'],['t|e|n','עשר'],['m|e|n','גברים'],['h|e|n','תרנגולת']]],
+ [0,'u / a',[['s|u|n','שמש'],['r|u|n','לרוץ'],['r|a|n','רץ (אתמול)'],['c|a|n','יכול/ה']]],[0,'o / i / a',[['d|o|g','כלב'],['d|i|g','לחפור'],['b|i|g','גדול'],['b|a|g','תיק']]],
+ [1,'sh / ch',[['sh|i|p','אונייה'],['sh|o|p','חנות'],['ch|o|p','לקצוץ'],['ch|i|p','צ׳יפס (אחד)']]],[1,'a ארוכה',[['n|ame','שם'],['g|ame','משחק'],['s|ame','אותו דבר'],['c|ame','בא/ה']]],
+ [1,'ow',[['n|ow','עכשיו'],['h|ow','איך'],['c|ow','פרה'],['w|ow','וואו']]],[1,'th',[['th|is','זה'],['th|at','ההוא'],['th|en','אז'],['th|em','אותם']]],
+ [1,'oo קצרה',[['b|oo|k','ספר'],['l|oo|k','להסתכל'],['c|oo|k','לבשל'],['t|oo|k','לקח/ה']]],[1,'ee',[['s|ee','לראות'],['b|ee','דבורה'],['tr|ee','עץ'],['thr|ee','שלוש']]],
+ [1,'th / er',[['m|other','אימא'],['br|other','אח'],['an|other','עוד אחד']]],
+ [2,'ay',[['d|ay','יום'],['s|ay','להגיד'],['w|ay','דרך'],['pl|ay','לשחק']]],[2,'y בסוף, כמו אִי',[['s|unny','שמשי'],['f|unny','מצחיק'],['b|unny','ארנבון']]],
+ [2,'i ארוכה',[['l|ike','לאהוב'],['b|ike','אופניים'],['h|ike','טיול ברגל']]],[2,'i ארוכה',[['n|ine','תשע'],['f|ine','בסדר'],['l|ine','קו'],['m|ine','שלי']]],
+ [2,'y בסוף, כמו אַיי',[['m|y','שלי'],['fl|y','לעוף'],['sk|y','שמיים'],['tr|y','לנסות']]],[2,'o ארוכה',[['b|oat','סירה'],['c|oat','מעיל'],['g|oat','עז']]],
+ [2,'o ארוכה',[['n|ose','אף'],['r|ose','ורד'],['th|ose','ההם']]],[2,'oo ארוכה',[['p|ool','בריכה'],['c|ool','מגניב'],['t|ool','כלי עבודה'],['sch|ool','בית ספר']]],
+ [2,'oo ארוכה',[['m|oon','ירח'],['n|oon','צהריים'],['s|oon','בקרוב']]]];
+const ONS=['b','c','d','f','g','h','l','m','n','p','r','s','t','sh','ch','th'],VOW=['a','e','i','o','u'],TEAM=['ee','oo','ay','ow'];
+let bLvl=null;
+const buildDone=()=>(((S.stats.app||{}).dr||{}).build||[0,0])[0];
 const GEND={שני:2,שתי:2,שלושה:3,שלוש:3};
-let dk='check',lastD='';
+let dk='build',lastD='';
 const pickN=(a,n)=>shuffle(a).slice(0,n);
 const fresh1=(a,key=x=>JSON.stringify(x))=>{let x=rnd(a);for(let i=0;i<5&&key(x)===lastD;i++)x=rnd(a);lastD=key(x);return x};
 const DR={
+ build:['🧱 בונים מילים מצלילים',box=>{
+  const lv=bLvl??(buildDone()<3?0:buildDone()<8?1:2),[,snd,ch]=fresh1(CHAIN.filter(c=>c[0]===lv),c=>c[1]+c[2][0][0]);let n=0,miss=0;
+  const head=`<div class="chips" style="justify-content:center">${['צלילים קצרים','יחידה 1','יחידה 2'].map((t,i)=>`<button data-bl="${i}" aria-pressed="${i===lv}">${t}</button>`).join('')}</div>`;
+  const bindL=()=>box.querySelectorAll('[data-bl]').forEach(b=>b.onclick=()=>{bLvl=+b.dataset.bl;V.drill()});
+  const word=i=>ch[i][0].split('|').join('');
+  const tilesFor=(t,pos,len)=>{const pool=VOW.includes(t)?VOW:pos===0?ONS:TEAM.includes(t)?TEAM:len===3?ONS.filter(x=>x.length===1):ch.map(c=>c[0].split('|')[pos]);return shuffle([t,...pickN([...new Set(pool)].filter(x=>x!==t),2)])};
+  const step=()=>{
+   if(n===ch.length)return check();
+   const T=ch[n][0].split('|'),prev=n?ch[n-1][0].split('|'):[],have=T.map((t,i)=>n&&prev[i]===t?t:null);let busy=false;
+   const paint=()=>{const at=have.indexOf(null);
+    box.innerHTML=`${head}${ins(n?'רק חלק אחד מתחלף. הקשיבי ובחרי מה חסר.':'הקשיבי למילה, ובני אותה חלק אחרי חלק.',n?'Change one part.':'Listen and build the word.')}<p class="hint">הצליל: <b class="en">${snd}</b> · מילה ${n+1} מתוך ${ch.length}</p><button class="main" id="bs" aria-label="השמעה" style="font-size:40px;min-height:78px;padding:8px 36px">🔊</button>
+     <div class="spell">${have.map((x,i)=>`<span class="${i===at?'now':''}">${x||'&nbsp;'}</span>`).join('')}</div><div class="letters" id="bt">${at<0?'':tilesFor(T[at],at,T.length).map(x=>`<button data-k="${x}">${x}</button>`).join('')}</div><div class="fb" id="fb"></div>`;
+    bindL();$('#bs').onclick=()=>say(word(n),'en',.7);
+    box.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{if(busy)return;if(b.dataset.k!==T[at]){miss++;b.classList.add('no');b.disabled=true;$('#fb').textContent='כמעט! הקשיבי שוב';say(word(n),'en',.7);return}
+     have[at]=T[at];if(have.includes(null))return paint();busy=true;paint();$('#fb').innerHTML=`🌟 <span class="en">${word(n)}</span> · ${esc(ch[n][1])}`;
+     $('#bt').innerHTML='<button class="go" id="bn" style="font-size:22px">הלאה ←</button>';const h=n;$('#bn').onclick=()=>{if(n===h){n++;step()}};say(word(n),'en',.7)})};
+   paint();say(word(n),'en',.7)};
+  /* decoding check: the word is shown and not read aloud; she picks the recording that matches it */
+  const check=()=>{const t=rnd(ch)[0].split('|').join(''),o=shuffle([t,...pickN(ch.map((c,i)=>word(i)).filter(x=>x!==t),2)]);let sel=null;
+   box.innerHTML=`${head}${ins('עכשיו קראי לבד את המילה. אחר כך לחצי על הרמקולים, ובחרי את זה שאומר אותה.','Read the word. Which one says it?')}<div class="wbig en">${t}</div><div class="letters">${o.map((x,i)=>`<button data-k="${i}" aria-label="הקלטה ${i+1}">🔊 ${i+1}</button>`).join('')}</div><div class="row"><button class="go" id="bc" disabled>זו המילה!</button></div><div class="fb" id="fb"></div>`;bindL();
+   box.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{sel=+b.dataset.k;box.querySelectorAll('[data-k]').forEach(z=>z.classList.toggle('yel',z===b));$('#bc').disabled=false;say(o[sel],'en',.8)});
+   $('#bc').onclick=()=>{if(o[sel]===t){$('#bc').parentNode.remove();box.querySelectorAll('[data-k]').forEach(z=>z.disabled=true);done('build',!miss)}else{miss++;const b=box.querySelector(`[data-k="${sel}"]`);b.classList.remove('yel');b.classList.add('no');b.disabled=true;$('#bc').disabled=true;$('#fb').textContent='זו מילה אחרת. קראי שוב לאט, חלק אחרי חלק'}}};
+  step()}],
  check:['✅ כמה מילים למדתי?',box=>{
   const lid=activeList(),ws=listW(),st=()=>((S.stats.app||{}).ck||{})[lid]||{};const kn=()=>ws.filter(w=>st()[w.id]).length;
   if(ws.length<4){box.innerHTML='<p>צריך לפחות 4 מילים ברשימה.</p>';return}
@@ -1306,7 +1394,7 @@ const TAB={home:'home',exam:'home',friends:'home',pick:'home',practice:'practice
 const SUB={mine:[['mine','📚 כל המילים'],['abc','🔤 אותיות וצלילים']],parents:[['parents','משוב'],['lists','רשימות מילים'],['qadmin','בחינות'],['who','שמות וגיבוי']]};
 function nav(){const t=TAB[view]||view;document.querySelectorAll('#nav button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===t))}
 function render(){if(view==='session')return;if(!PR.cur&&view!=='pick')view='pick';nav();(V[view]||V.home)();const g=TAB[view];if(PR.cur&&SUB[g])app.insertAdjacentHTML('afterbegin',`<div class="chips subnav">${SUB[g].map(([v,t])=>`<button data-goto="${v}" aria-pressed="${v===view}">${t}</button>`).join('')}</div>`);app.querySelectorAll('[data-goto]').forEach(b=>b.onclick=()=>go(b.dataset.goto))}
-function go(v){flushAct();if(v==='who')pdelArm=null;if(v!=='qadmin')qDraft=null;delArm=null;if(ses&&view==='session'){ses=null}view=v;try{localStorage.setItem('ewp-view',v)}catch(e){}render()}
+function go(v){flushAct();if(rrStop)rrStop();if(v==='who')pdelArm=null;if(v!=='qadmin')qDraft=null;delArm=null;if(ses&&view==='session'){ses=null}view=v;try{localStorage.setItem('ewp-view',v)}catch(e){}render()}
 function refresh(force){
   $('#stars').textContent='⭐ '+(meta().stars||0);$('#whon').textContent=curP()?curP().name:'מי מתרגלת?';
   if(view==='session'||(!force&&LIVE.includes(view)))return;
